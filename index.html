@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>Dizim</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="splash" class="splash">
+  <svg class="splash-logo" viewBox="0 0 108 108" aria-hidden="true">
+    <circle cx="54" cy="54" r="22" class="ring-bg"/>
+    <path d="M54,32A22,22 0 1 1 33.08,60.8" class="ring-arc"/>
+    <path d="M48.6,46.6c0,-1.4 1.5,-2.2 2.7,-1.5l11.6,7.4c1.1,0.7 1.1,2.3 0,3l-11.6,7.4c-1.2,0.7 -2.7,-0.1 -2.7,-1.5z" fill="#F5F5F7"/>
+  </svg>
+</div>
+
+<header class="top" id="top">
+  <a class="brand" href="#/" aria-label="Dizim ana sayfa">
+    <svg viewBox="0 0 108 108" aria-hidden="true">
+      <circle cx="54" cy="54" r="22" class="ring-bg"/>
+      <path d="M54,32A22,22 0 1 1 33.08,60.8" class="ring-arc"/>
+      <path d="M48.6,46.6c0,-1.4 1.5,-2.2 2.7,-1.5l11.6,7.4c1.1,0.7 1.1,2.3 0,3l-11.6,7.4c-1.2,0.7 -2.7,-0.1 -2.7,-1.5z" fill="#F5F5F7"/>
+    </svg>
+    <span>DİZİM</span>
+  </a>
+  <nav class="tabs" id="tabs" hidden>
+    <a href="#/" data-tab="home">Ana Sayfa</a>
+    <a href="#/bolumler" data-tab="eps">Bölümler</a>
+  </nav>
+  <div class="top-right">
+    <span class="sync" id="sync" title="İzleme ilerlemesi hesabında saklanır"></span>
+    <button class="icon-btn" id="refresh" title="Yenile" hidden>
+      <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="avatar" id="account" hidden></button>
+  </div>
+</header>
+
+<main id="view"></main>
+
+<div id="player" class="player" hidden>
+  <video id="video" playsinline preload="auto"></video>
+  <div class="p-top">
+    <button class="icon-btn" id="pBack" title="Geri (Esc)">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="p-title"><b id="pSeries"></b><span id="pEp"></span></div>
+    <button class="icon-btn" id="pList" title="Bölümler">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="p-center">
+    <button class="p-skip" id="pBack10" title="10 sn geri (←)"><svg viewBox="0 0 32 32"><path d="M9.2 8.6A11 11 0 1 1 5 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M9.6 3.6v5.4H4.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="16.5" y="20.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor" font-family="Inter, sans-serif">10</text></svg></button>
+    <button class="p-play" id="pPlay" title="Oynat / duraklat (Boşluk)">
+      <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>
+      <svg viewBox="0 0 24 24" class="i-pause"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>
+    </button>
+    <button class="p-skip" id="pFwd10" title="10 sn ileri (→)"><svg viewBox="0 0 32 32"><path d="M22.8 8.6A11 11 0 1 0 27 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M22.4 3.6v5.4h5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="15.5" y="20.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor" font-family="Inter, sans-serif">10</text></svg></button>
+  </div>
+  <div class="p-spin" id="pSpin"><svg viewBox="0 0 108 108"><circle cx="54" cy="54" r="22" class="ring-bg"/><path d="M54,32A22,22 0 1 1 33.08,60.8" class="ring-arc"/></svg></div>
+  <div class="p-bottom">
+    <div class="p-bar" id="pBar">
+      <div class="p-buf" id="pBuf"></div>
+      <div class="p-fill" id="pFill"></div>
+      <div class="p-knob" id="pKnob"></div>
+      <div class="p-bubble" id="pBubble">0:00</div>
+    </div>
+    <div class="p-row">
+      <span id="pTime">0:00</span>
+      <div class="p-row-right">
+        <button class="text-btn" id="pNext" hidden>Sonraki bölüm ›</button>
+        <button class="icon-btn" id="pMute" title="Ses (M)">
+          <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button class="icon-btn" id="pFull" title="Tam ekran (F)">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span id="pDur">0:00</span>
+      </div>
+    </div>
+  </div>
+  <div class="upnext" id="upNext" hidden>
+    <div class="upnext-card">
+      <div class="upnext-thumb" id="unThumb"></div>
+      <div class="upnext-body">
+        <small>Sonraki bölüm</small>
+        <b id="unTitle"></b>
+        <div class="upnext-bar"><div id="unFill"></div></div>
+        <div class="upnext-actions">
+          <button class="btn primary" id="unPlay">Şimdi oynat</button>
+          <button class="btn" id="unCancel">Vazgeç</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="p-panel" id="pPanel" hidden>
+    <div class="p-panel-head"><b>Bölümler</b><button class="icon-btn" id="pPanelClose" title="Kapat">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <div class="p-panel-list" id="pPanelList"></div>
+  </aside>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
