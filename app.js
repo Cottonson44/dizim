@@ -3,7 +3,8 @@
 "use strict";
 
 const CFG = window.DIZIM;
-const SCOPES = "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.appdata";
+// Tam Drive: videoları okumak + "birlikte izleme" ortak dosyasına yazmak için (iki kişi arası).
+const SCOPES = "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/drive.appdata";
 const API = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const SYNC_NAME = "dizim-ilerleme.json";
@@ -293,6 +294,60 @@ function sync() {
 function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(sync, 4000); }
 async function pullAndRender() { if (await sync()) render(); }
 
+// ---------- Birlikte izleme (ortak dosya, iki hesap arası) ----------
+const DURUM_NAME = "dizim-durum.json";
+function others() {
+  if (!S.others) { try { S.others = JSON.parse(localStorage.getItem("dz_others") || "{}"); } catch (e) { S.others = {}; } }
+  return S.others;
+}
+async function findDurum() {
+  if (S.durumId) return S.durumId;
+  for (const q of [`name = '${DURUM_NAME}' and trashed = false`,
+                   `sharedWithMe = true and name = '${DURUM_NAME}' and trashed = false`]) {
+    const r = await (await api(`${API}?q=${encodeURIComponent(q)}&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc`)).json();
+    if (r.files && r.files[0]) { S.durumId = r.files[0].id; return S.durumId; }
+  }
+  return null;
+}
+async function durumRead() {
+  const id = await findDurum(); if (!id) return { kisiler: {} };
+  try { return await (await api(`${API}/${id}?alt=media&supportsAllDrives=true`)).json(); }
+  catch (e) { if (e.status === 404) { S.durumId = null; return { kisiler: {} }; } throw e; }
+}
+async function durumWrite(force) {
+  try {
+    if (!player.open || !player.ep) return;
+    const me = S.user && S.user.emailAddress; if (!me) return;
+    const now = Date.now();
+    if (!force && now - (S.durumAt || 0) < 25000) return;
+    S.durumAt = now;
+    const id = await findDurum(); if (!id) return;   // ortak dosyayı sahibin uygulaması oluşturur
+    const doc = await durumRead(); doc.kisiler = doc.kisiler || {};
+    const e = player.ep, nm = title(e);
+    doc.kisiler[me] = { ad: (S.user.displayName || ""), bolum: nm, no: epNumber(nm) || 0,
+      p: Math.round((V.currentTime || 0) * 1000), d: Math.round((V.duration || 0) * 1000), at: now };
+    doc.v = 1;
+    await api(`${UPLOAD}/${id}?uploadType=media&supportsAllDrives=true`,
+      { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc) });
+  } catch (e) { console.warn("durum yaz", e); }
+}
+async function durumPull() {
+  try {
+    const doc = await durumRead(), k = doc.kisiler || {}, me = S.user && S.user.emailAddress, out = {};
+    for (const key of Object.keys(k)) if (!me || key.toLowerCase() !== me.toLowerCase()) out[key] = k[key];
+    const changed = JSON.stringify(out) !== JSON.stringify(others());
+    S.others = out; localStorage.setItem("dz_others", JSON.stringify(out));
+    return changed;
+  } catch (e) { console.warn("durum oku", e); return false; }
+}
+function gecenWeb(at) {
+  const d = Date.now() - at;
+  if (d < 90000) return "az önce";
+  const dk = Math.floor(d / 60000); if (dk < 60) return dk + " dk önce";
+  const sa = Math.floor(dk / 60); if (sa < 24) return sa + " sa önce";
+  return Math.floor(sa / 24) + " gün önce";
+}
+
 // ---------- Görünümler ----------
 const view = $("#view");
 let revealObs = null;
@@ -326,6 +381,26 @@ function card(e, opts = {}) {
   return c;
 }
 
+function birlikteSection() {
+  const o = others(), keys = Object.keys(o); if (!keys.length) return null;
+  const s = el("section", "shelf");
+  s.innerHTML = `<h2><span>Birlikte izleme</span></h2>`;
+  const wrap = el("div");
+  for (const key of keys) {
+    const p = o[key] || {};
+    const ad = (p.ad && p.ad.trim()) || (key.includes("@") ? key.split("@")[0] : key);
+    const bolum = (p.bolum && String(p.bolum).trim()) || "bir bölüm";
+    const at = p.at || 0, canli = at && Date.now() - at < 180000;
+    const durum = !at ? "henüz izlemedi" : canli ? `şu an ${bolum} izliyor` : `en son ${bolum}  ·  ${gecenWeb(at)}`;
+    const row = el("div");
+    row.style.cssText = "display:flex;align-items:center;gap:12px;padding:10px 4px";
+    row.innerHTML = `<div style="width:46px;height:46px;border-radius:50%;flex:none;background:${canli ? "#0071E3" : "#2C2C2E"};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:18px">${esc(ad[0].toUpperCase())}</div>
+      <div><div style="font-weight:600;color:#F5F5F7;display:flex;align-items:center;gap:8px">${esc(ad)}${canli ? '<i style="width:8px;height:8px;border-radius:50%;background:#30D158;display:inline-block"></i>' : ""}</div>
+      <div style="color:${canli ? "#30D158" : "#98989D"};font-size:13px;margin-top:3px">${esc(durum)}</div></div>`;
+    wrap.append(row);
+  }
+  s.append(wrap); return s;
+}
 function renderHome() {
   const lib = S.lib, eps = allEps();
   const page = el("div", "page");
@@ -351,6 +426,9 @@ function renderHome() {
   $("#hPlay", hero).onclick = () => play(nu.id);
   logoUrl().then(u => { if (!u) return; const img = new Image(); img.className = "hero-logo"; img.alt = lib.title; img.onload = () => $(".hero-mark", hero).replaceChildren(img); img.src = u; }).catch(() => {});
   page.append(hero);
+
+  const bl = birlikteSection();
+  if (bl) page.append(bl);
 
   const cont = inProgress();
   if (cont.length) page.append(shelf("İzlemeye devam et", cont, { cont: true }));
@@ -458,6 +536,7 @@ async function openPlayer(id) {
   V.src = streamUrl(e);
   V.currentTime = start;
   V.play().catch(() => {});
+  S.durumAt = 0; durumWrite(true);
   wake();
   try { if (!document.fullscreenElement && matchMedia("(pointer:coarse)").matches) await P.requestFullscreen(); } catch (_) {}
   renderPanel();
@@ -465,7 +544,7 @@ async function openPlayer(id) {
 function touchRecent(id) { S.prog[id] = Object.assign({}, item(id), { r: Date.now() }); saveLocal(); schedulePush(); }
 function closePlayer(fromRoute) {
   if (!player.open) return;
-  savePos(true);
+  savePos(true); durumWrite(true);
   V.pause(); V.removeAttribute("src"); V.load();
   hideUpNext(); $("#pPanel").hidden = true;
   player.open = false; P.hidden = true; document.body.style.overflow = "";
@@ -497,7 +576,7 @@ function paintBar() {
 }
 V.addEventListener("timeupdate", () => {
   paintBar();
-  if (Date.now() - player.lastSave > 5000) { player.lastSave = Date.now(); savePos(false); }
+  if (Date.now() - player.lastSave > 5000) { player.lastSave = Date.now(); savePos(false); durumWrite(false); }
 });
 V.addEventListener("loadedmetadata", paintBar);
 V.addEventListener("progress", paintBar);
@@ -616,7 +695,7 @@ async function refreshLib(spin) {
 async function afterLogin() {
   $("#tabs").hidden = false; $("#refresh").hidden = false; $("#sync").hidden = false;
   if (S.lib) render();
-  loadUser();
+  loadUser().then(() => durumPull()).then(ch => { if (ch && route() === "/" && !player.open) render(); }).catch(() => {});
   try { await Promise.all([refreshLib(false), sync()]); }
   catch (e) { view.innerHTML = `<div class="empty page"><b>Bağlanılamadı</b>${esc(e.message)}<button class="btn primary" onclick="location.reload()">Tekrar dene</button></div>`; hideSplash(); return; }
   render(); hideSplash();
@@ -630,10 +709,15 @@ window.addEventListener("scroll", () => $("#top").classList.toggle("solid", scro
 document.addEventListener("visibilitychange", () => {
   if (!S.token) return;
   if (document.hidden) { if (player.open) savePos(true); if (S.dirty) sync(); }
-  else if (!player.open) pullAndRender();
+  else if (!player.open) { pullAndRender(); durumPull().then(ch => { if (ch && route() === "/" && !player.open) render(); }); }
 });
 window.addEventListener("pagehide", () => { if (player.open) savePos(true); });
 setInterval(() => { if (S.token && !document.hidden && !player.open) pullAndRender(); }, 60000);
+// "Birlikte izleme": diğer kişinin o anki bölümünü sık sık yokla (ana ekrandaysa tazele)
+setInterval(() => {
+  if (!S.token || document.hidden) return;
+  durumPull().then(ch => { if (ch && route() === "/" && !player.open) render(); });
+}, 30000);
 
 (async () => {
   if (!("serviceWorker" in navigator)) { loginScreen("Bu tarayıcı video oynatmayı desteklemiyor. Chrome, Edge ya da Safari'nin güncel sürümünü kullan."); return; }
